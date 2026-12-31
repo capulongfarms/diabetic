@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Single-file personal health records dashboard for a diabetic patient and spouse. Hosted on GitHub Pages at [capulongfarms/diabetic](https://github.com/capulongfarms/diabetic). Built with vanilla HTML/JS and Firebase Firestore (with localStorage fallback). No build system — everything lives in `index.html`.
 
+The page may also be served from a second address, under a path that contains `/medical.records/` (then the header shows a Records link to `../`). Keep it working from both, with relative links only.
+
 ## Running the App
 
 Open `index.html` directly in a browser, or serve via a local HTTP server (needed for ES module imports to work reliably):
@@ -30,9 +32,9 @@ All application code is in `index.html` — styles, markup, and a large `<script
 
 `init()` runs on `window.load` in this order:
 1. Checks `navigator.onLine` — toasts an error if offline; registers `online`/`offline` event listeners.
-2. Initializes Firebase (`initializeApp` + `getFirestore`) — sets `_db`. These are synchronous and always succeed.
-3. Hides the auth screen, shows the app shell immediately (no login gate).
-4. Calls `loadAllData()` — fetches all 4 collections in parallel via `dbAll()`. Firebase is always tried first; if `getDocs` throws (offline / rules error), `dbAll` falls back to localStorage and toasts a warning. The `info-storage` status indicator is updated accordingly. After fetching, readings are sorted newest-first via `_sortReadings()`.
+2. Initializes Firebase (`initializeApp`, `getFirestore`, `getAuth`) — sets `_db` and `_auth`.
+3. Waits for `onAuthStateChanged`: no user shows the sign-in form (`showSignIn()`), a user leads to `openApp()`. Nothing is loaded before that, not even the local copy.
+4. `openApp()` calls `loadAllData()` — fetches all 4 collections in parallel via `dbAll()`. Firebase is always tried first; if `getDocs` throws because of the connection, `dbAll` falls back to localStorage and toasts a warning. `permission-denied` is passed on instead: `openApp()` then signs the account out, so a wrong account never sees the local copy. The `info-storage` status indicator is updated accordingly. After fetching, readings are sorted newest-first via `_sortReadings()`.
 5. Calls `renderSummary()`.
 6. Calls `_applySecurityGuards()` — wraps all `window.*` write functions with `_guardedAsync()`. Guards are applied here (end of init) to eliminate any race window.
 
@@ -112,7 +114,18 @@ Eight panels are toggled by showing/hiding `<section id="dash-*">` elements. Laz
 | `dash-wife` | Spouse tracking — treatment periods and visit records |
 | `dash-settings` | Preferences, PIN management, Firebase config, data backup/restore |
 
-### Security model
+### Sign-in
+
+Firebase Authentication with email and password (added 31 December 2026). Firebase remembers the sign-in on the device. `doSignOut()` refuses while offline, warns about records that exist only on this device, removes the local copy of the four collections and reloads.
+
+Who may open the data is decided only by the UID list in `firestore.rules`; `FIXED_UID` in the page is just the path where the data lies. When the login changes: publish the page and test the sign-in first, deploy the rules last.
+
+This repository is public: keep security status, private addresses and personal details out of it.
+
+### Security model (PIN)
+
+The PIN guards against accidental changes by someone using an unlocked device. It runs in the browser only and does not protect the database.
+
 
 Defined in the `_SEC` constants object:
 
@@ -140,12 +153,7 @@ Open with `openModal(id)`, close with `closeModal(id)`.
 
 ### Firestore Security Rules
 
-Defined in `firestore.rules` (deployed via Firebase Console). Locks Firestore access to the single fixed-UID path; all other paths return `permission-denied`:
-
-```js
-match /users/64oGBkwTKJOfCpGUW10eTrLdMgJ2/{document=**} { allow read, write: if true; }
-match /{document=**} { allow read, write: if false; }
-```
+Defined in `firestore.rules` (deployed via Firebase Console). Only the listed owner UIDs may read or write the fixed-UID path; all other paths return `permission-denied`.
 
 `firebase.json` points to `firestore.rules` for CLI deployment if needed (`firebase deploy --only firestore:rules --project diabetic-records`).
 

@@ -2,9 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Only allow access to this app's fixed UID path
+    // Only the owner's login may read or write. The list holds the login's UID
+    // (Firebase Console > Authentication > Users > User UID), not the email.
+    // Do not deploy before that login works in the published page (see CLAUDE.md, "Sign-in").
+    function isOwner() {
+      return request.auth != null && request.auth.uid in ['inBfu8qSNEQPEqKO2HKnv2eAeAG3'];
+    }
+
+    // All data lies under this fixed path
     match /users/64oGBkwTKJOfCpGUW10eTrLdMgJ2/{document=**} {
-      allow read, write: if true;
+      allow read, write: if isOwner();
     }
 
     // Block all other paths

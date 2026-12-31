@@ -38,15 +38,13 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:1r
 .btn-google svg{width:20px;height:20px;flex-shrink:0;}
 .btn-local{display:inline-block;color:var(--accent);background:none;border:none;font-size:.83rem;
   cursor:pointer;text-decoration:underline;font-family:var(--font);padding:4px;}
-/* PIN PAD */
-.pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--border2);display:inline-block;transition:all .15s;}
-.pin-dot.filled{background:var(--accent);border-color:var(--accent);}
-.pin-dot.error{background:var(--danger);border-color:var(--danger);}
-.pin-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:10px;
-  font-size:1.3rem;font-weight:600;font-family:var(--font);padding:16px;cursor:pointer;
-  transition:all .15s;width:100%;}
-.pin-btn:hover{background:var(--bg4);border-color:var(--accent);}
-.pin-btn:active{transform:scale(.93);background:var(--accent);color:#fff;}
+/* SIGN-IN */
+.auth-card form{display:flex;flex-direction:column;gap:12px;text-align:left;}
+.auth-card label{font-size:.82rem;color:var(--text2);display:flex;flex-direction:column;gap:5px;}
+.auth-card input{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:12px;font:inherit;font-size:1rem;width:100%;}
+.auth-card input:focus{outline:2px solid var(--accent);}
+#auth-msg{margin:14px 0 0;min-height:22px;font-size:.85rem;}
+@media(max-width:500px){.auth-card{padding:34px 22px;}}
 
 /* LAYOUT */
 #app{display:none;flex-direction:column;min-height:100vh;}
@@ -229,7 +227,8 @@ main{flex:1;overflow:hidden;}
   border-radius:var(--radius2);padding:10px 14px;margin-bottom:14px;font-size:.8rem;color:var(--warn);display:flex;gap:8px;}
 @media(max-width:700px){
   .split-pane{grid-template-columns:1fr;height:auto;}
-  .app-title{display:none;}
+  .app-title,.signout-btn .lbl,.font-size-lbl{display:none;}
+  .header-right{gap:4px;}
   .nav-btn{padding:5px 7px;font-size:.74rem;}
   .modal{max-width:100%;margin:0;}
 }
@@ -238,36 +237,18 @@ main{flex:1;overflow:hidden;}
 <body>
 
 <!-- AUTH SCREEN -->
-<div id="auth-screen" style="display:none">
+<div id="auth-screen">
   <div class="auth-card">
     <div class="auth-icon">🩺</div>
     <h1>Diabetic Records</h1>
-    <p>Enter your PIN to access your health records.</p>
-    <div id="pin-dots" style="display:flex;justify-content:center;gap:12px;margin:20px 0">
-      <span class="pin-dot" id="pd0"></span>
-      <span class="pin-dot" id="pd1"></span>
-      <span class="pin-dot" id="pd2"></span>
-      <span class="pin-dot" id="pd3"></span>
-      <span class="pin-dot" id="pd4"></span>
-      <span class="pin-dot" id="pd5"></span>
-    </div>
-    <div id="pin-pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:240px;margin:0 auto">
-      <button class="pin-btn" onclick="pinPress('1')">1</button>
-      <button class="pin-btn" onclick="pinPress('2')">2</button>
-      <button class="pin-btn" onclick="pinPress('3')">3</button>
-      <button class="pin-btn" onclick="pinPress('4')">4</button>
-      <button class="pin-btn" onclick="pinPress('5')">5</button>
-      <button class="pin-btn" onclick="pinPress('6')">6</button>
-      <button class="pin-btn" onclick="pinPress('7')">7</button>
-      <button class="pin-btn" onclick="pinPress('8')">8</button>
-      <button class="pin-btn" onclick="pinPress('9')">9</button>
-      <button class="pin-btn" onclick="pinClear()" style="font-size:.8rem">CLR</button>
-      <button class="pin-btn" onclick="pinPress('0')">0</button>
-      <button class="pin-btn" onclick="pinDel()">&#9003;</button>
-    </div>
-    <p id="pin-error" style="color:var(--danger);font-size:.82rem;margin-top:16px;min-height:20px;text-align:center;"></p>
-    <p style="color:var(--text3);font-size:.72rem;margin-top:8px" id="pin-hint">First time? Any PIN you enter becomes your PIN.</p>
-    <p style="margin-top:10px"><a href="#" onclick="resetPin();return false;" style="color:var(--text3);font-size:.72rem;text-decoration:underline">Forgot PIN? Reset it</a></p>
+    <p style="margin-bottom:20px">Sign in to see your health records.</p>
+    <form id="auth-form" onsubmit="doSignIn();return false;" style="display:none">
+      <label>Email<input id="auth-email" type="email" autocomplete="username" required/></label>
+      <label>Password<input id="auth-pass" type="password" autocomplete="current-password" required/></label>
+      <button class="btn btn-primary" id="auth-btn" type="submit" style="justify-content:center;padding:12px">Sign in</button>
+      <button class="btn-local" type="button" onclick="doResetPassword()">Forgot the password?</button>
+    </form>
+    <p id="auth-msg" role="status">Loading…</p>
   </div>
 </div>
 
@@ -291,7 +272,8 @@ main{flex:1;overflow:hidden;}
       <button class="nav-btn" data-dash="settings">⚙️ Settings</button>
     </nav>
     <div class="header-right">
-      <button class="signout-btn" onclick="doSignOut()" style="display:none">🔒 Lock</button>
+      <a class="signout-btn" id="records-link" href="../" style="display:none;text-decoration:none" aria-label="Medical Records">📁<span class="lbl"> Records</span></a>
+      <button class="signout-btn" onclick="doSignOut()" aria-label="Sign out">🔒<span class="lbl"> Sign out</span></button>
     </div>
   </header>
   <main>
@@ -803,6 +785,9 @@ import { getFirestore, collection, doc, addDoc, setDoc, getDocs,
   deleteDoc, serverTimestamp }
   from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, sendPasswordResetEmail, signOut }
+  from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
 // ── FIREBASE CONFIG ───────────────────────────────────────────────────────────
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCeY-RiTvN4aTsFhA3PbcJRG95jZfpXrTA",
@@ -812,11 +797,11 @@ const FIREBASE_CONFIG = {
   messagingSenderId: "1088531263405",
   appId: "1:1088531263405:web:54991fce31cf6884ae7b24"
 };
-const FIXED_UID = '64oGBkwTKJOfCpGUW10eTrLdMgJ2';
+const FIXED_UID = '64oGBkwTKJOfCpGUW10eTrLdMgJ2'; // where the data is stored; who may open it is decided in firestore.rules
 
 // ── STATE ─────────────────────────────────────────────────────────────────────
 let _db   = null;
-let _user = { uid: FIXED_UID, displayName:'Owner', email:'owner' };
+let _auth = null, _opened = false;
 const _data = { readings:[], tests:[], wifesum:[], wifev:[] };
 const _sel  = { reading:null, test:null, wifesum:null, wifev:null };
 let _readPage = 1;
@@ -841,20 +826,63 @@ async function init() {
   try {
     const app = initializeApp(FIREBASE_CONFIG);
     _db = getFirestore(app);
+    _auth = getAuth(app);
     $('info-storage').textContent = 'Firebase Firestore';
     $('config-banner').style.display = 'none';
   } catch(e) {
     console.error('Firebase init error:', e);
-    toast('Firebase error: ' + e.message, 'error');
+    authMsg('Firebase error: ' + e.message, true);
+    return;
   }
+  // On the family portal the page lies next to the Medical Records tracker
+  if (location.pathname.includes('/medical.records/')) $('records-link').style.display = '';
+  // Nothing is loaded, not even the local copy, before a sign-in. Firebase remembers the sign-in on this device.
+  onAuthStateChanged(_auth, user => user ? openApp(user) : showSignIn());
+}
+function authMsg(text, bad) { $('auth-msg').textContent = text; $('auth-msg').style.color = bad ? 'var(--danger)' : 'var(--text2)'; }
+function showSignIn() {
+  if (_opened) { location.reload(); return; } // signed out elsewhere: clear the records from memory
+  $('app').style.display = 'none'; $('auth-screen').style.display = 'flex'; $('auth-form').style.display = 'flex';
+  if ($('auth-msg').textContent === 'Loading…') authMsg('');
+}
+async function openApp(user) {
+  if (_opened) return;
+  authMsg('Loading your records…');
+  loadPrefs();
+  try {
+    await loadAllData();
+  } catch(e) { // firestore.rules refused this account
+    console.error('Access refused:', e);
+    await signOut(_auth);
+    authMsg('This account is not allowed to open these records.', true);
+    return;
+  }
+  _opened = true;
+  $('auth-pass').value = '';
   $('auth-screen').style.display = 'none';
   $('app').style.display = 'flex';
-  $('info-user').textContent = 'Owner';
-  loadPrefs();
-  await loadAllData();
+  $('info-user').textContent = user.email || 'Owner';
   renderSummary();
   _applySecurityGuards();
 }
+window.doSignIn = async function() {
+  const b = $('auth-btn'); b.disabled = true; authMsg('Signing in…');
+  try {
+    await signInWithEmailAndPassword(_auth, $('auth-email').value.trim(), $('auth-pass').value);
+  } catch(e) {
+    console.warn('Sign-in failed:', e.code);
+    authMsg(e.code === 'auth/too-many-requests' ? 'Too many attempts. Wait a few minutes and try again.'
+      : e.code === 'auth/network-request-failed' ? 'No connection. Check the internet and try again.'
+      : e.code === 'auth/operation-not-allowed' ? 'Email sign-in is not switched on in Firebase yet.'
+      : 'The email or password is not correct.', true);
+  } finally { b.disabled = false; }
+};
+window.doResetPassword = async function() {
+  const m = $('auth-email').value.trim();
+  if (!m) { authMsg('Type your email first.', true); $('auth-email').focus(); return; }
+  try { await sendPasswordResetEmail(_auth, m); authMsg('If this email has an account, a message with a link is on its way.'); }
+  catch(e) { authMsg('The message could not be sent: ' + e.code, true); }
+};
 window.addEventListener('load', init);
 
 // ── FIREBASE SETTINGS PAGE ───────────────────────────────────────────────────
@@ -875,7 +903,15 @@ window.testFirebaseConnection = async function() {
     }
   }
 };
-window.doSignOut = function() { /* no-op — no login in this version */ };
+window.doSignOut = async function() {
+  if (!navigator.onLine) { toast('You are offline. Sign out when you are connected again', 'error'); return; }
+  // records that never reached Firebase have a local id: l + 13 digits
+  const n = ['readings','tests','wifesum','wifev'].reduce((a,c) => a + (lsGet(lkey(c)) || []).filter(r => /^l\d{13}/.test(r.id)).length, 0);
+  if (!confirm((n ? `⚠️ ${n} record(s) were saved only on this device and would be LOST.\n\n` : '') + 'Sign out? The copy of your records on this device is removed. The records in Firebase stay.')) return;
+  await signOut(_auth);
+  ['readings','tests','wifesum','wifev'].forEach(c => localStorage.removeItem(lkey(c)));
+  location.reload();
+};
 
 // ── DB HELPERS ────────────────────────────────────────────────────────────────
 const colRef  = name => collection(_db, 'users', FIXED_UID, name);
@@ -932,6 +968,7 @@ async function dbAll(name) {
       lsSet(lkey(name), docs); // sync Firebase result into local cache
       return docs;
     } catch(e) {
+      if (e.code === 'permission-denied') throw e; // wrong account: never show the local copy
       console.warn(`Firebase read failed for '${name}', falling back to localStorage:`, e);
       if (!_fbWarnedOffline) {
         _fbWarnedOffline = true;
